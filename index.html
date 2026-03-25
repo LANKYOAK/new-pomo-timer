@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pomodoro Timer</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&family=DM+Mono:wght@300;400&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:           #F5F4F1;
+    --card:         #FFFFFF;
+    --text:         #1C1C1A;
+    --muted:        #9C9A95;
+    --border:       #E8E5DF;
+    --ring-bg:      #ECEAE6;
+    --accent-focus: #C94F38;
+    --accent-short: #4E8C6A;
+    --accent-long:  #3E6899;
+    --shadow:       0 2px 30px rgba(0,0,0,0.07), 0 1px 6px rgba(0,0,0,0.04);
+    --r: 18px;
+  }
+
+  html, body {
+    height: 100%;
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  /* ── Widget shell ── */
+  .widget {
+    background: var(--card);
+    border-radius: var(--r);
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    width: 100%;
+    max-width: 390px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .main { padding: 28px 26px 24px; }
+
+  /* ── Header ── */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .logo {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 21px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: -0.2px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .logo-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent-focus);
+    transition: background 0.4s;
+    position: relative;
+    top: -1px;
+  }
+
+  .icon-btn {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--muted);
+    transition: all 0.18s;
+    flex-shrink: 0;
+  }
+  .icon-btn:hover { background: var(--bg); color: var(--text); }
+
+  /* ── Mode tabs ── */
+  .tabs {
+    display: flex;
+    background: var(--bg);
+    border-radius: 10px;
+    padding: 3px;
+    margin-bottom: 24px;
+    gap: 2px;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 7px 2px;
+    border: none;
+    background: none;
+    border-radius: 7px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+  }
+  .tab.active {
+    background: var(--card);
+    color: var(--text);
+    font-weight: 500;
+    box-shadow: 0 1px 5px rgba(0,0,0,0.09);
+  }
+
+  /* ── Ring timer ── */
+  .ring-wrap {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 22px;
+  }
+
+  .ring-relative {
+    position: relative;
+    width: 186px;
+    height: 186px;
+  }
+
+  .ring-svg {
+    transform: rotate(-90deg);
+    width: 186px;
+    height: 186px;
+  }
+
+  .ring-track {
+    fill: none;
+    stroke: var(--ring-bg);
+    stroke-width: 5.5;
+  }
+
+  .ring-fill {
+    fill: none;
+    stroke: var(--accent-focus);
+    stroke-width: 5.5;
+    stroke-linecap: round;
+    stroke-dasharray: 527.79;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 0.6s linear, stroke 0.5s ease;
+  }
+
+  .ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .time-text {
+    font-family: 'DM Mono', monospace;
+    font-size: 46px;
+    font-weight: 300;
+    color: var(--text);
+    letter-spacing: -3px;
+    line-height: 1;
+    transition: color 0.3s;
+  }
+
+  .mode-badge {
+    font-size: 9.5px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 7px;
+    transition: color 0.4s;
+  }
+
+  /* ── Controls ── */
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .btn-main {
+    background: var(--text);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 44px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    letter-spacing: 0.2px;
+    transition: all 0.2s;
+    min-width: 110px;
+  }
+  .btn-main:hover { background: #2e2e2c; transform: translateY(-1px); }
+  .btn-main:active { transform: translateY(0); }
+
+  .btn-ghost {
+    background: none;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 17px;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  .btn-ghost:hover { background: var(--bg); color: var(--text); }
+
+  /* ── Task input ── */
+  .task-wrap { margin-bottom: 16px; }
+
+  .task-input {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+    outline: none;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .task-input:focus { border-color: #C8C5BF; background: var(--card); }
+  .task-input::placeholder { color: var(--muted); }
+
+  /* ── Sessions row ── */
+  .sessions-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+
+  .sessions-text {
+    font-size: 11.5px;
+    color: var(--muted);
+    letter-spacing: 0.2px;
+  }
+
+  .tomatoes {
+    display: flex;
+    gap: 4px;
+  }
+
+  .tom {
+    font-size: 15px;
+    opacity: 0.2;
+    transform: scale(0.9);
+    transition: opacity 0.4s, transform 0.4s;
+  }
+  .tom.lit {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  /* ── Quote ── */
+  .quote-wrap {
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+    min-height: 60px;
+  }
+
+  .quote-body {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 13.5px;
+    font-style: italic;
+    font-weight: 300;
+    color: var(--muted);
+    line-height: 1.55;
+    text-align: center;
+    transition: opacity 0.5s;
+  }
+
+  .quote-src {
+    font-size: 10.5px;
+    color: #CCCAC5;
+    text-align: center;
+    margin-top: 5px;
+    letter-spacing: 0.4px;
+  }
+
+  /* ── Settings overlay ── */
+  .settings {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: var(--card);
+    border-radius: var(--r);
+    padding: 28px 26px 26px;
+    z-index: 20;
+    overflow-y: auto;
+  }
+  .settings.open { display: block; }
+
+  .s-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 22px;
+  }
+
+  .s-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .s-row { margin-bottom: 16px; }
+
+  .s-label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    margin-bottom: 7px;
+  }
+
+  .s-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .s-input {
+    width: 68px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    color: var(--text);
+    background: var(--bg);
+    outline: none;
+    text-align: center;
+    transition: border-color 0.2s;
+  }
+  .s-input:focus { border-color: #BEBBB4; }
+
+  .s-unit {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .s-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 20px 0;
+  }
+
+  .s-save {
+    width: 100%;
+    background: var(--text);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 4px;
+  }
+  .s-save:hover { background: #2e2e2c; }
+
+  /* ── Color accent helpers ── */
+  .mode-focus  .logo-dot,
+  .mode-focus  .ring-fill { color: var(--accent-focus); stroke: var(--accent-focus); background: var(--accent-focus); }
+  .mode-short  .logo-dot,
+  .mode-short  .ring-fill { color: var(--accent-short); stroke: var(--accent-short); background: var(--accent-short); }
+  .mode-long   .logo-dot,
+  .mode-long   .ring-fill { color: var(--accent-long);  stroke: var(--accent-long);  background: var(--accent-long);  }
+
+  /* ── Ring done pulse ── */
+  @keyframes donePulse {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.04); }
+    100% { transform: scale(1); }
+  }
+  .ring-relative.pulse { animation: donePulse 0.45s ease 2; }
+</style>
+</head>
+<body>
+
+<div class="widget mode-focus" id="widget">
+
+  <!-- ── Settings overlay ── -->
+  <div class="settings" id="settingsPanel">
+    <div class="s-header">
+      <span class="s-title">Settings</span>
+      <button class="icon-btn" onclick="closeSettings()" aria-label="Close">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="1" y1="1" x2="13" y2="13"/><line x1="13" y1="1" x2="1" y2="13"/></svg>
+      </button>
+    </div>
+
+    <div class="s-row">
+      <label class="s-label">Focus Duration</label>
+      <div class="s-field">
+        <input type="number" class="s-input" id="sFocus" min="1" max="90" value="25">
+        <span class="s-unit">minutes</span>
+      </div>
+    </div>
+
+    <div class="s-row">
+      <label class="s-label">Short Break</label>
+      <div class="s-field">
+        <input type="number" class="s-input" id="sShort" min="1" max="30" value="5">
+        <span class="s-unit">minutes</span>
+      </div>
+    </div>
+
+    <div class="s-row">
+      <label class="s-label">Long Break</label>
+      <div class="s-field">
+        <input type="number" class="s-input" id="sLong" min="1" max="60" value="15">
+        <span class="s-unit">minutes</span>
+      </div>
+    </div>
+
+    <hr class="s-divider">
+
+    <div class="s-row">
+      <label class="s-label">Long Break After Every</label>
+      <div class="s-field">
+        <input type="number" class="s-input" id="sAfter" min="1" max="10" value="4">
+        <span class="s-unit">sessions</span>
+      </div>
+    </div>
+
+    <button class="s-save" onclick="saveSettings()">Save & Apply</button>
+  </div>
+
+  <!-- ── Main content ── -->
+  <div class="main">
+
+    <div class="header">
+      <div class="logo">
+        Pomodoro <span class="logo-dot" id="logoDot"></span>
+      </div>
+      <button class="icon-btn" onclick="openSettings()" aria-label="Settings" title="Settings">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Mode tabs -->
+    <div class="tabs">
+      <button class="tab active" id="tab-focus" onclick="setMode('focus')">Focus</button>
+      <button class="tab"        id="tab-short" onclick="setMode('short')">Short Break</button>
+      <button class="tab"        id="tab-long"  onclick="setMode('long')">Long Break</button>
+    </div>
+
+    <!-- Ring -->
+    <div class="ring-wrap">
+      <div class="ring-relative" id="ringWrap">
+        <svg class="ring-svg" viewBox="0 0 186 186">
+          <circle class="ring-track" cx="93" cy="93" r="84"/>
+          <circle class="ring-fill"  cx="93" cy="93" r="84" id="ringFill"/>
+        </svg>
+        <div class="ring-center">
+          <div class="time-text"  id="timeText">25:00</div>
+          <div class="mode-badge" id="modeBadge">FOCUS</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button class="btn-ghost" onclick="resetTimer()" title="Reset">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.88"/></svg>
+      </button>
+      <button class="btn-main" id="startBtn" onclick="toggleTimer()">Start</button>
+      <button class="btn-ghost" onclick="skipTimer()" title="Skip">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+      </button>
+    </div>
+
+    <!-- Task label -->
+    <div class="task-wrap">
+      <input
+        type="text"
+        class="task-input"
+        id="taskInput"
+        placeholder="✦  What are you working on?"
+        maxlength="60"
+        autocomplete="off"
+        spellcheck="false"
+      >
+    </div>
+
+    <!-- Sessions -->
+    <div class="sessions-row">
+      <span class="sessions-text" id="sessionsText">Session 1 of 4</span>
+      <div class="tomatoes" id="tomatoes"></div>
+    </div>
+
+    <!-- Quote -->
+    <div class="quote-wrap">
+      <div class="quote-body" id="quoteBody"></div>
+      <div class="quote-src"  id="quoteSrc"></div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /widget -->
+
+<script>
+/* ── Config & State ─────────────────────────────────────── */
+let cfg = { focus: 25, short: 5, long: 15, after: 4 };
+
+let mode       = 'focus';
+let timeLeft   = cfg.focus * 60;
+let totalTime  = timeLeft;
+let running    = false;
+let ticker     = null;
+let sessions   = 0;   // focus sessions completed
+let quoteIdx   = 0;
+
+const CIRCUMFERENCE = 2 * Math.PI * 84; // ≈ 527.79
+
+const QUOTES = [
+  { text: "The secret of getting ahead is getting started.",                author: "Mark Twain"       },
+  { text: "Focus is the art of knowing what to ignore.",                    author: ""                 },
+  { text: "Deep work is the superpower of the 21st century.",               author: "Cal Newport"      },
+  { text: "One task at a time. One moment at a time.",                      author: ""                 },
+  { text: "Small steps, big momentum.",                                     author: ""                 },
+  { text: "Discipline is choosing what you want most over what you want now.", author: ""              },
+  { text: "It's not about having time. It's about making time.",            author: ""                 },
+  { text: "Progress, not perfection.",                                      author: ""                 },
+  { text: "You don't need more time. You need more focus.",                 author: ""                 },
+  { text: "The best way to predict the future is to create it.",            author: "Peter Drucker"    },
+  { text: "Slow is smooth. Smooth is fast.",                                author: ""                 },
+  { text: "Every moment of focused work compounds.",                        author: ""                 },
+];
+
+/* ── DOM refs ────────────────────────────────────────────── */
+const $  = id => document.getElementById(id);
+const el = {
+  widget:   $('widget'),
+  timeText: $('timeText'),
+  badge:    $('modeBadge'),
+  startBtn: $('startBtn'),
+  ring:     $('ringFill'),
+  ringWrap: $('ringWrap'),
+  tomatoes: $('tomatoes'),
+  sessions: $('sessionsText'),
+  logoDot:  $('logoDot'),
+  quoteBody:$('quoteBody'),
+  quoteSrc: $('quoteSrc'),
+};
+
+/* ── Timer ──────────────────────────────────────────────── */
+function toggleTimer() {
+  running ? pause() : start();
+}
+
+function start() {
+  running = true;
+  el.startBtn.textContent = 'Pause';
+  ticker = setInterval(tick, 1000);
+}
+
+function pause() {
+  running = false;
+  el.startBtn.textContent = 'Resume';
+  clearInterval(ticker);
+}
+
+function resetTimer() {
+  clearInterval(ticker);
+  running = false;
+  el.startBtn.textContent = 'Start';
+  timeLeft = modeTime(mode);
+  totalTime = timeLeft;
+  render();
+}
+
+function skipTimer() {
+  clearInterval(ticker);
+  running = false;
+  el.startBtn.textContent = 'Start';
+  advance(true);
+}
+
+function tick() {
+  timeLeft = Math.max(0, timeLeft - 1);
+  render();
+  if (timeLeft === 0) finish();
+}
+
+function finish() {
+  clearInterval(ticker);
+  running = false;
+  el.startBtn.textContent = 'Start';
+  playChime();
+  pulse();
+
+  if (mode === 'focus') {
+    sessions++;
+    renderTomatoes();
+    cycleQuote();
+    advance(false);
+  } else {
+    advance(false);
+  }
+}
+
+function advance(skipped) {
+  if (mode === 'focus') {
+    if (!skipped && sessions % cfg.after === 0 && sessions > 0) {
+      setTimeout(() => setMode('long'), 400);
+    } else {
+      setTimeout(() => setMode('short'), 400);
+    }
+  } else {
+    setTimeout(() => setMode('focus'), 400);
+  }
+}
+
+/* ── Mode ───────────────────────────────────────────────── */
+function setMode(m) {
+  mode      = m;
+  timeLeft  = modeTime(m);
+  totalTime = timeLeft;
+  running   = false;
+  el.startBtn.textContent = 'Start';
+
+  // Tabs
+  ['focus','short','long'].forEach(t => {
+    $(`tab-${t}`).classList.toggle('active', t === m);
+  });
+
+  // Widget color class
+  el.widget.className = `widget mode-${m}`;
+
+  // Badge text
+  const labels = { focus: 'FOCUS', short: 'SHORT BREAK', long: 'LONG BREAK' };
+  el.badge.textContent = labels[m];
+
+  // Ring stroke color
+  const colors = { focus: 'var(--accent-focus)', short: 'var(--accent-short)', long: 'var(--accent-long)' };
+  el.ring.style.stroke = colors[m];
+
+  // Logo dot color
+  const dotColors = { focus: '#C94F38', short: '#4E8C6A', long: '#3E6899' };
+  el.logoDot.style.background = dotColors[m];
+
+  render();
+}
+
+function modeTime(m) {
+  if (m === 'focus') return cfg.focus * 60;
+  if (m === 'short') return cfg.short * 60;
+  return cfg.long * 60;
+}
+
+/* ── Render ─────────────────────────────────────────────── */
+function render() {
+  const m = String(Math.floor(timeLeft / 60)).padStart(2, '0');
+  const s = String(timeLeft % 60).padStart(2, '0');
+  el.timeText.textContent = `${m}:${s}`;
+
+  const pct    = totalTime > 0 ? timeLeft / totalTime : 1;
+  const offset = CIRCUMFERENCE * (1 - pct);
+  el.ring.style.strokeDashoffset = offset;
+}
+
+function renderTomatoes() {
+  const toms = el.tomatoes;
+  toms.innerHTML = '';
+  const cycle = cfg.after;
+  const inCycle = ((sessions - 1) % cycle) + 1;
+  for (let i = 0; i < cycle; i++) {
+    const sp = document.createElement('span');
+    sp.className = 'tom' + (i < inCycle ? ' lit' : '');
+    sp.textContent = '🍅';
+    toms.appendChild(sp);
+  }
+  const total = Math.floor((sessions - 1) / cycle) * cycle + cycle;
+  el.sessions.textContent = `Session ${inCycle} of ${cycle}`;
+}
+
+function initTomatoes() {
+  el.tomatoes.innerHTML = '';
+  for (let i = 0; i < cfg.after; i++) {
+    const sp = document.createElement('span');
+    sp.className = 'tom';
+    sp.textContent = '🍅';
+    el.tomatoes.appendChild(sp);
+  }
+  el.sessions.textContent = `Session 1 of ${cfg.after}`;
+}
+
+/* ── Pulse animation ────────────────────────────────────── */
+function pulse() {
+  el.ringWrap.classList.add('pulse');
+  el.ringWrap.addEventListener('animationend', () => {
+    el.ringWrap.classList.remove('pulse');
+  }, { once: true });
+}
+
+/* ── Quotes ─────────────────────────────────────────────── */
+function cycleQuote() {
+  quoteIdx = (quoteIdx + 1) % QUOTES.length;
+  showQuote(true);
+}
+
+function showQuote(fade) {
+  const q = QUOTES[quoteIdx];
+  if (fade) {
+    el.quoteBody.style.opacity = '0';
+    setTimeout(() => {
+      el.quoteBody.textContent = `"${q.text}"`;
+      el.quoteSrc.textContent  = q.author ? `— ${q.author}` : '';
+      el.quoteBody.style.transition = 'opacity 0.6s';
+      el.quoteBody.style.opacity = '1';
+    }, 280);
+  } else {
+    el.quoteBody.textContent = `"${q.text}"`;
+    el.quoteSrc.textContent  = q.author ? `— ${q.author}` : '';
+  }
+}
+
+/* ── Chime ──────────────────────────────────────────────── */
+function playChime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // Soft ascending major-7 arpeggio: C5 E5 G5 B5
+    [523.25, 659.25, 783.99, 987.77].forEach((freq, i) => {
+      const osc  = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const t0 = ctx.currentTime + i * 0.2;
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.linearRampToValueAtTime(0.22, t0 + 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.8);
+      osc.start(t0);
+      osc.stop(t0 + 0.85);
+    });
+  } catch (_) {}
+}
+
+/* ── Settings ───────────────────────────────────────────── */
+function openSettings() {
+  $('sFocus').value = cfg.focus;
+  $('sShort').value = cfg.short;
+  $('sLong').value  = cfg.long;
+  $('sAfter').value = cfg.after;
+  $('settingsPanel').classList.add('open');
+}
+
+function closeSettings() {
+  $('settingsPanel').classList.remove('open');
+}
+
+function saveSettings() {
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, parseInt(v) || min));
+  cfg = {
+    focus: clamp($('sFocus').value, 1, 90),
+    short: clamp($('sShort').value, 1, 30),
+    long:  clamp($('sLong').value,  1, 60),
+    after: clamp($('sAfter').value, 1, 10),
+  };
+  closeSettings();
+  sessions = 0;
+  initTomatoes();
+  setMode('focus');
+}
+
+/* ── Init ───────────────────────────────────────────────── */
+quoteIdx = Math.floor(Math.random() * QUOTES.length);
+el.ring.style.strokeDasharray = CIRCUMFERENCE;
+el.ring.style.strokeDashoffset = 0;
+el.ring.style.stroke = 'var(--accent-focus)';
+showQuote(false);
+initTomatoes();
+render();
+</script>
+</body>
+</html>
